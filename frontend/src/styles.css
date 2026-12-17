@@ -271,6 +271,16 @@ h1 em {
   line-height: 1.1;
 }
 
+.quality-warning {
+  color: #ffc570;
+  background: rgba(255, 197, 112, .08);
+  border: 1px solid rgba(255, 197, 112, .18);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .confidence {
   display: flex;
   justify-content: space-between;

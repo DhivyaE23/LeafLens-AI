@@ -19,9 +19,8 @@ def test_models() -> None:
     response = client.get("/api/models")
     assert response.status_code == 200
     models = response.json()
-    assert [model["id"] for model in models] == ["plant", "mango"]
+    assert [model["id"] for model in models] == ["plant"]
     assert len(models[0]["classes"]) == 15
-    assert len(models[1]["classes"]) == 8
 
 
 def test_predict() -> None:
@@ -45,6 +44,7 @@ def test_predict() -> None:
     )
     assert body["predicted_class"] in plant_model["classes"]
     assert 0 <= body["confidence"] <= 1
+    assert body["quality"] in {"high", "medium", "low"}
 
 
 def test_predict_rejects_invalid_image() -> None:

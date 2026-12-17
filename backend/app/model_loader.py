@@ -30,18 +30,6 @@ PLANT_CLASSES = [
     "Tomato__Tomato_YellowLeaf__Curl_Virus",
 ]
 
-MANGO_CLASSES = [
-    "mango_Anthracnose",
-    "mango_Bacterial Canker",
-    "mango_Cutting Weevil",
-    "mango_Die Back",
-    "mango_Gall Midge",
-    "mango_Healthy",
-    "mango_Powdery Mildew",
-    "mango_Sooty Mould",
-]
-
-
 @dataclass(frozen=True)
 class ModelSpec:
     id: str
@@ -61,54 +49,12 @@ MODEL_SPECS = {
         input_size=224,
         checkpoint=MODEL_DIR / "plant_resnet50.pth",
     ),
-    "mango": ModelSpec(
-        id="mango",
-        name="Mango Disease",
-        description="8-class CNN classifier for mango leaf conditions.",
-        classes=MANGO_CLASSES,
-        input_size=128,
-        checkpoint=MODEL_DIR / "fruit_disease_model.pth",
-    ),
 }
 
 
-class MangoCNN(nn.Module):
-    def __init__(self) -> None:
-        super().__init__()
-        self.features = nn.Sequential(
-            nn.Conv2d(3, 32, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(kernel_size=2),
-            nn.Conv2d(32, 64, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(kernel_size=2),
-            nn.Conv2d(64, 128, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(kernel_size=2),
-        )
-        self.classifier = nn.Sequential(
-            nn.Linear(128 * 16 * 16, 256),
-            nn.ReLU(),
-            nn.Dropout(0.5),
-            nn.Linear(256, 8),
-        )
-
-    def forward(self, tensor: torch.Tensor) -> torch.Tensor:
-        tensor = self.features(tensor)
-        tensor = torch.flatten(tensor, 1)
-        return self.classifier(tensor)
-
-
-def build_mango_cnn() -> nn.Module:
-    return MangoCNN()
-
-
 def load_model(spec: ModelSpec) -> nn.Module:
-    if spec.id == "plant":
-        model = models.resnet50(weights=None)
-        model.fc = nn.Linear(model.fc.in_features, len(spec.classes))
-    else:
-        model = build_mango_cnn()
+    model = models.resnet50(weights=None)
+    model.fc = nn.Linear(model.fc.in_features, len(spec.classes))
 
     state_dict = torch.load(spec.checkpoint, map_location="cpu", weights_only=True)
     model.load_state_dict(state_dict)
@@ -132,11 +78,10 @@ def preprocess(image: Image.Image, spec: ModelSpec) -> torch.Tensor:
     resize = transforms.Resize((spec.input_size, spec.input_size))
     tensor = transforms.ToTensor()(resize(image))
 
-    if spec.id == "plant":
-        tensor = transforms.Normalize(
-            mean=[0.485, 0.456, 0.406],
-            std=[0.229, 0.224, 0.225],
-        )(tensor)
+    tensor = transforms.Normalize(
+        mean=[0.485, 0.456, 0.406],
+        std=[0.229, 0.224, 0.225],
+    )(tensor)
 
     return tensor.unsqueeze(0)
 
@@ -157,10 +102,16 @@ def predict(image: Image.Image, model_id: str, top_k: int = 3) -> dict:
         for value, index in zip(values, indices)
     ]
 
+    confidence = top_predictions[0]["confidence"]
     return {
         "model_id": spec.id,
         "model_name": spec.name,
         "predicted_class": top_predictions[0]["class_name"],
-        "confidence": top_predictions[0]["confidence"],
+        "confidence": confidence,
+        "quality": (
+            "high" if confidence >= 0.80
+            else "medium" if confidence >= 0.60
+            else "low"
+        ),
         "top_predictions": top_predictions,
     }

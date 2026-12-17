@@ -164,6 +164,12 @@ function App() {
             <div className="diagnosis">
               <div className="diagnosis-label">Top prediction</div>
               <h3>{labelName(result.predicted_class)}</h3>
+              {result.quality === "low" && (
+                <p className="quality-warning">
+                  Low confidence. Use a clear, close-up leaf photo and verify
+                  with a plant-health professional.
+                </p>
+              )}
               <div className="confidence">
                 <span>Confidence</span>
                 <b>{Math.round(result.confidence * 100)}%</b>
