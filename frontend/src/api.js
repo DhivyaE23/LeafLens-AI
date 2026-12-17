@@ -1,10 +1,31 @@
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
 
+async function parseResponse(response) {
+  const text = await response.text();
+
+  if (!text) {
+    throw new Error(`Server returned an empty response (${response.status}).`);
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new Error(
+        `Server returned an invalid response (${response.status}).`,
+      );
+    }
+    throw error;
+  }
+}
+
+
 export async function getModels() {
   const response = await fetch(`${API_BASE}/models`);
-  if (!response.ok) throw new Error("Could not load models.");
-  return response.json();
+  const body = await parseResponse(response);
+  if (!response.ok) throw new Error(body.detail || "Could not load models.");
+  return body;
 }
 
 
@@ -18,7 +39,7 @@ export async function predictImage(file, modelId) {
     body: form,
   });
 
-  const body = await response.json();
+  const body = await parseResponse(response);
   if (!response.ok) {
     throw new Error(body.detail || "Prediction failed.");
   }
@@ -28,6 +49,7 @@ export async function predictImage(file, modelId) {
 
 export async function getHistory() {
   const response = await fetch(`${API_BASE}/history`);
-  if (!response.ok) throw new Error("Could not load history.");
-  return response.json();
+  const body = await parseResponse(response);
+  if (!response.ok) throw new Error(body.detail || "Could not load history.");
+  return body;
 }

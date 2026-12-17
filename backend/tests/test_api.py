@@ -45,3 +45,15 @@ def test_predict() -> None:
     )
     assert body["predicted_class"] in plant_model["classes"]
     assert 0 <= body["confidence"] <= 1
+
+
+def test_predict_rejects_invalid_image() -> None:
+    with TestClient(app) as test_client:
+        response = test_client.post(
+            "/api/predict",
+            data={"model_id": "plant"},
+            files={"file": ("leaf.txt", b"not an image", "text/plain")},
+        )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Invalid image file."}
