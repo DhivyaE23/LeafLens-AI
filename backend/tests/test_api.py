@@ -1,0 +1,47 @@
+from io import BytesIO
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app.main import app
+
+
+client = TestClient(app)
+
+
+def test_health() -> None:
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "mode": "local"}
+
+
+def test_models() -> None:
+    response = client.get("/api/models")
+    assert response.status_code == 200
+    models = response.json()
+    assert [model["id"] for model in models] == ["plant", "mango"]
+    assert len(models[0]["classes"]) == 15
+    assert len(models[1]["classes"]) == 8
+
+
+def test_predict() -> None:
+    image = BytesIO()
+    Image.new("RGB", (224, 224), "green").save(image, format="PNG")
+
+    with TestClient(app) as test_client:
+        response = test_client.post(
+            "/api/predict",
+            data={"model_id": "plant"},
+            files={"file": ("leaf.png", image.getvalue(), "image/png")},
+        )
+        models_response = test_client.get("/api/models")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["model_id"] == "plant"
+    plant_model = next(
+        model for model in models_response.json()
+        if model["id"] == "plant"
+    )
+    assert body["predicted_class"] in plant_model["classes"]
+    assert 0 <= body["confidence"] <= 1
